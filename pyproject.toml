@@ -1,0 +1,13 @@
+[project]
+name = "stranger"
+version = "0.1.0"
+description = "Omegle-style pairing API with LiveKit"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi",
+  "uvicorn[standard]",
+  "livekit-api",
+  "python-dotenv",
+  "redis",
+]
