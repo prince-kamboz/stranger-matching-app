@@ -2,9 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Room, createLocalTracks, Track, RoomEvent } from "livekit-client";
-
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+import { apiFetch, getTokens } from "./lib/api";
 
 type JoinResponse = {
   status: "waiting" | "matched";
@@ -17,16 +15,19 @@ type JoinResponse = {
   livekit_url?: string;
 };
 
+type Profile = {
+  display_name: string;
+};
+
 export default function Home() {
-  const [name, setName] = useState("");
   const [status, setStatus] = useState<
     "idle" | "waiting" | "matched" | "error"
   >("idle");
   const [ticket, setTicket] = useState<string | null>(null);
-  const [roomName, setRoomName] = useState<string | null>(null);
-  const [sessionId, setSessionId] = useState<string | null>(null);
   const [peerName, setPeerName] = useState<string | null>(null);
+  const [peerId, setPeerId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState<string | null>(null);
 
   const roomRef = useRef<Room | null>(null);
   const localVideoRef = useRef<HTMLDivElement | null>(null);
@@ -35,19 +36,35 @@ export default function Home() {
 
   const canStart = useMemo(() => status === "idle", [status]);
   const canNext = useMemo(() => status === "matched", [status]);
+  const hasAuth = useMemo(() => !!getTokens()?.access_token, []);
+
+  useEffect(() => {
+    if (!hasAuth) return;
+    apiFetch("/profiles/me").then(async (res) => {
+      if (res.ok) {
+        const profile = (await res.json()) as Profile;
+        setDisplayName(profile.display_name);
+      }
+    });
+  }, [hasAuth]);
 
   async function startMatch() {
+    if (!hasAuth) {
+      window.location.href = "/login";
+      return;
+    }
+
     setError(null);
     setStatus("waiting");
 
-    const res = await fetch(`${API_BASE}/join`, {
+    const res = await apiFetch(`/match/join`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: name || "Guest" }),
+      body: JSON.stringify({}),
     });
 
     if (!res.ok) {
-      setError("Failed to join queue");
+      setError("Failed to join queue. Login required.");
       setStatus("error");
       return;
     }
@@ -68,7 +85,7 @@ export default function Home() {
   }
 
   async function pollForMatch(currentTicket: string) {
-    const res = await fetch(`${API_BASE}/poll/${currentTicket}`);
+    const res = await apiFetch(`/match/poll/${currentTicket}`);
     if (!res.ok) {
       setError("Ticket expired. Try again.");
       setStatus("error");
@@ -91,6 +108,7 @@ export default function Home() {
       return;
     }
     setPeerName(data.peer_name || "Partner");
+    setPeerId(data.peer_user_id || null);
 
     const room = new Room({
       adaptiveStream: true,
@@ -102,6 +120,7 @@ export default function Home() {
 
     room.on(RoomEvent.ParticipantDisconnected, () => {
       setPeerName(null);
+      setPeerId(null);
     });
 
     room.on(RoomEvent.TrackSubscribed, (track) => {
@@ -157,7 +176,6 @@ export default function Home() {
       }
     });
 
-    // Catch any remote tracks that published before handlers attached.
     room.participants.forEach((participant) => {
       participant.tracks.forEach((publication) => {
         if (!publication.track) return;
@@ -177,14 +195,12 @@ export default function Home() {
       });
     });
 
-    setRoomName(data.room);
-    setSessionId(data.session_id || null);
     setStatus("matched");
   }
 
   async function leaveMatch() {
     if (ticket) {
-      await fetch(`${API_BASE}/leave`, {
+      await apiFetch(`/match/leave`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ticket }),
@@ -207,15 +223,33 @@ export default function Home() {
     }
 
     setTicket(null);
-    setRoomName(null);
-    setSessionId(null);
     setPeerName(null);
+    setPeerId(null);
     setStatus("idle");
   }
 
   async function nextMatch() {
     await leaveMatch();
     await startMatch();
+  }
+
+  async function blockUser() {
+    if (!peerId) return;
+    await apiFetch("/blocks", {
+      method: "POST",
+      body: JSON.stringify({ blocked_id: peerId }),
+    });
+  }
+
+  async function reportUser() {
+    if (!peerId) return;
+    await apiFetch("/reports", {
+      method: "POST",
+      body: JSON.stringify({
+        reported_id: peerId,
+        reason: "inappropriate",
+      }),
+    });
   }
 
   useEffect(() => {
@@ -232,7 +266,7 @@ export default function Home() {
     <main className="shell">
       <header className="header">
         <div className="brand-row">
-          <div className="brand">Stranger Pairing</div>
+          <div className="brand">Stranger Matching App</div>
           <div className="pill">LiveKit Session</div>
         </div>
         <div className="sub">Instant 1:1 video matching with FastAPI + Redis</div>
@@ -242,8 +276,7 @@ export default function Home() {
         <div className="left">
           <h1>Find a stranger and start talking</h1>
           <p>
-            This is a minimal Omegle-style demo. The first user waits, the
-            second user connects, and video starts instantly.
+            Welcome {displayName || ""}. You must be logged in to start matching.
           </p>
 
           <div className="stats">
@@ -253,27 +286,11 @@ export default function Home() {
           </div>
 
           <div className="controls">
-            <input
-              className="input"
-              placeholder="Your display name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={status !== "idle"}
-            />
-
-            <button
-              className="btn"
-              onClick={startMatch}
-              disabled={!canStart}
-            >
+            <button className="btn" onClick={startMatch} disabled={!canStart}>
               Start
             </button>
 
-            <button
-              className="btn ghost"
-              onClick={nextMatch}
-              disabled={!canNext}
-            >
+            <button className="btn ghost" onClick={nextMatch} disabled={!canNext}>
               Next
             </button>
 
@@ -283,6 +300,15 @@ export default function Home() {
               disabled={status === "idle"}
             >
               Leave
+            </button>
+          </div>
+
+          <div className="controls">
+            <button className="btn ghost" onClick={blockUser} disabled={!peerId}>
+              Block
+            </button>
+            <button className="btn ghost" onClick={reportUser} disabled={!peerId}>
+              Report
             </button>
           </div>
 
@@ -297,11 +323,6 @@ export default function Home() {
           </div>
 
           {error && <div className="error">{error}</div>}
-
-          <div className="meta">
-            {roomName && <div className="room">Room: {roomName}</div>}
-            {sessionId && <div className="room">Session: {sessionId}</div>}
-          </div>
         </div>
 
         <div className="right">

@@ -1,7 +1,7 @@
 [project]
-name = "stranger"
+name = "stranger-matching-app"
 version = "0.1.0"
-description = "Omegle-style pairing API with LiveKit"
+description = "Stranger Matching App with LiveKit, Redis, and FastAPI"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -10,4 +10,11 @@ dependencies = [
   "livekit-api",
   "python-dotenv",
   "redis",
+  "sqlalchemy",
+  "alembic",
+  "passlib[bcrypt]",
+  "pyjwt",
+  "psycopg[binary]",
+  "bcrypt<4",
+  "pydantic[email]>=2.12.5",
 ]

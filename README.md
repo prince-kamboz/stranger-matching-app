@@ -1,34 +1,27 @@
 # Stranger Matching App
 
-A minimal Omegle-style video chat app built with FastAPI, Redis, LiveKit, and Next.js. It pairs two users at a time, issues LiveKit access tokens, and provides a modern UI with Start/Next/Leave controls. No database required.
+A minimal Omegle-style video chat app built with FastAPI, Redis, LiveKit, and Next.js. It pairs two users at a time, issues LiveKit access tokens, and provides a modern UI with Start/Next/Leave controls. This version adds a full Postgres-backed user system with profiles, sessions, friends, blocks, and reports.
 
 ## Features
 
-- 1:1 random matching (FIFO queue)
-- LiveKit-powered audio/video
-- Redis-backed waiting queue + active sessions
-- Next.js UI with Start / Next / Leave
-- API-only backend with simple JSON endpoints
-
-## Tech Stack
-
-- Backend: FastAPI, LiveKit Server API, Redis
-- Frontend: Next.js, livekit-client
-- Transport: HTTPS/WSS
+- Email + password login with access + refresh tokens
+- Multi-device sessions (refresh tokens stored per device)
+- Public profiles with `user_name`
+- Friends: requests, accept, revoke
+- Safety: block + report
+- 1:1 matching with LiveKit
+- Redis-backed queue + active sessions
+- Alembic migrations
 
 ## Project Structure
 
-- `app/main.py` FastAPI backend
-- `frontend/` Next.js app
-- `.env` backend environment configuration
-- `frontend/.env.local` frontend environment configuration
-
-## Prerequisites
-
-- Python 3.12+
-- Node 18+
-- Redis (local or hosted)
-- LiveKit Cloud or self-hosted LiveKit
+- `app/main.py` FastAPI app
+- `app/controllers/` API routes
+- `app/models/` SQLAlchemy models
+- `app/security.py` JWT + password hashing
+- `app/db.py` DB session config
+- `alembic/` migrations
+- `frontend/` Next.js UI
 
 ## Environment Variables
 
@@ -39,6 +32,11 @@ LIVEKIT_URL="wss://your-livekit-host"
 LIVEKIT_API_KEY="your_api_key"
 LIVEKIT_API_SECRET="your_api_secret"
 REDIS_URL="redis://localhost:6379/0"
+DATABASE_URL="postgresql+psycopg://user:password@localhost:5432/stranger"
+JWT_SECRET="change-this-secret"
+JWT_ALG="HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES="30"
+REFRESH_TOKEN_EXPIRE_DAYS="30"
 ROOT_URL="http://localhost:8000"
 FRONTEND_URL="http://localhost:3000"
 ```
@@ -49,7 +47,19 @@ Frontend `frontend/.env.local`:
 NEXT_PUBLIC_API_BASE_URL="http://localhost:8000"
 ```
 
-## Local Development
+## Install
+
+```bash
+uv sync
+```
+
+## Migrations
+
+```bash
+uv run alembic upgrade head
+```
+
+## Run
 
 Backend:
 
@@ -65,96 +75,37 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` in two tabs and click Start to match.
+## Core APIs
 
-## Ngrok Setup
+- `POST /auth/register`
+- `POST /auth/login`
+- `POST /auth/refresh`
+- `POST /auth/logout`
+- `GET /auth/me`
 
-If you want to expose both frontend and backend:
+- `GET /profiles/me`
+- `PUT /profiles/me`
+- `GET /profiles/{user_id}`
 
-```bash
-ngrok http 3000
-ngrok http 8000
-```
+- `POST /friends/requests`
+- `GET /friends/requests`
+- `POST /friends/requests/{id}/accept`
+- `POST /friends/requests/{id}/reject`
+- `POST /friends/requests/{id}/revoke`
+- `GET /friends`
 
-Set `NEXT_PUBLIC_API_BASE_URL` to the backend ngrok URL:
+- `POST /blocks`
+- `GET /blocks`
+- `DELETE /blocks/{blocked_id}`
 
-```bash
-NEXT_PUBLIC_API_BASE_URL="https://<backend-ngrok>.ngrok-free.app"
-```
+- `POST /reports`
 
-Set `FRONTEND_URL` to the frontend ngrok origin for CORS:
-
-```bash
-FRONTEND_URL="https://<frontend-ngrok>.ngrok-free.app"
-```
-
-Restart the backend after changing `.env`.
-
-## API Endpoints
-
-- `GET /health` Basic health check
-- `POST /join` Join the waiting queue or match immediately
-- `GET /poll/{ticket}` Poll for match if waiting
-- `POST /leave` Leave queue or active session
-
-### `POST /join`
-
-Request body:
-
-```json
-{
-  "user_id": "optional-client-id",
-  "name": "optional display name"
-}
-```
-
-Response (waiting):
-
-```json
-{
-  "status": "waiting",
-  "ticket": "...",
-  "livekit_url": "wss://..."
-}
-```
-
-Response (matched):
-
-```json
-{
-  "status": "matched",
-  "ticket": "...",
-  "session_id": "session-...",
-  "room": "room-...",
-  "token": "...",
-  "peer_user_id": "...",
-  "peer_name": "...",
-  "livekit_url": "wss://..."
-}
-```
-
-### `GET /poll/{ticket}`
-
-Returns `matched` when a partner is available, otherwise `waiting`.
-
-### `POST /leave`
-
-Cancels a waiting ticket or removes you from the active room.
-
-## How Matching Works
-
-1. First user joins and is placed into the Redis waiting queue.
-2. Second user joins and is paired immediately with the first.
-3. A LiveKit room is created and tokens are issued for both users.
-4. The first user receives the match via `/poll/{ticket}`.
-
-## Troubleshooting
-
-- **404 on `/join`**: You are calling the frontend URL. Use the backend base URL.
-- **CORS errors**: Make sure `FRONTEND_URL` matches your frontend origin and restart backend.
-- **No audio**: Ensure mic permissions are granted and the browser allows autoplay.
+- `POST /match/join`
+- `GET /match/poll/{ticket}`
+- `POST /match/leave`
 
 ## Notes
 
-- Redis state is preserved across server restarts until TTL expiry.
-- This app is for demos/testing; add auth/rate-limits for production.
+- Matchmaking requires authentication.
+- Access tokens are short-lived; refresh tokens rotate per device.
+- For production, add rate limits and email verification.

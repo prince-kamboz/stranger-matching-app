@@ -3,3 +3,9 @@ uvicorn[standard]
 livekit-api
 python-dotenv
 redis
+sqlalchemy
+alembic
+passlib[bcrypt]
+pyjwt
+psycopg[binary]
+bcrypt<4

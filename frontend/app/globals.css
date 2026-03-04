@@ -25,6 +25,11 @@ body {
   color: var(--text);
 }
 
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
 .bg {
   position: fixed;
   inset: 0;
@@ -34,6 +39,60 @@ body {
     radial-gradient(circle at 40% 85%, rgba(253, 224, 71, 0.18), transparent 50%),
     linear-gradient(160deg, #0b0f14 0%, #111826 55%, #0b0f14 100%);
   z-index: -1;
+}
+
+.nav {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 24px;
+  padding: 18px 6vw 0;
+}
+
+.nav .brand {
+  font-family: "DM Serif Display", serif;
+  font-size: 22px;
+}
+
+.nav-links {
+  display: flex;
+  gap: 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.user-menu {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.user-pill {
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgba(12, 16, 23, 0.7);
+  border: 1px solid var(--border);
+  min-width: 180px;
+}
+
+.user-name {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.user-handle {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.user-email {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.user-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .shell {
@@ -94,6 +153,10 @@ body {
   animation: panel-in 600ms ease;
 }
 
+.panel.single {
+  grid-template-columns: 1fr;
+}
+
 .panel::before {
   content: "";
   position: absolute;
@@ -146,6 +209,25 @@ body {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
 }
 
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.form-section h3 {
+  margin: 0 0 10px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .input {
   flex: 1 1 220px;
   padding: 12px 14px;
@@ -155,6 +237,16 @@ body {
   color: var(--text);
   font-size: 15px;
   transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.field .input {
+  flex: 0 0 auto;
+  width: 100%;
+  height: 44px;
+}
+
+.field select.input {
+  height: 44px;
 }
 
 .input:focus {
@@ -209,7 +301,7 @@ body {
 }
 
 .dot.waiting {
-  background: var(--accent-2);
+  background: var(--accent-3);
 }
 
 .dot.matched {
@@ -302,6 +394,28 @@ body {
   object-fit: cover;
 }
 
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.list-item {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(15, 20, 28, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 @keyframes panel-in {
   from {
     opacity: 0;
@@ -330,6 +444,21 @@ body {
   }
 
   .right {
+    grid-template-columns: 1fr;
+  }
+
+  .nav {
+    grid-template-columns: 1fr;
+    justify-items: start;
+    gap: 12px;
+  }
+
+  .user-menu {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .form-grid {
     grid-template-columns: 1fr;
   }
 }
